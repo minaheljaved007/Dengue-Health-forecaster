@@ -1,0 +1,17 @@
+{
+  "test_mae": 5.426342964172363,
+  "test_rmse": 18.24470329284668,
+  "baseline_mae": 5.787988185882568,
+  "baseline_rmse": 16.010725021362305,
+  "best_config": {
+    "cell_type": "gru",
+    "hidden_size": 32,
+    "num_layers": 2,
+    "dropout": 0.22007624686980065,
+    "lr": 0.00017541893487450815,
+    "batch_size": 64
+  },
+  "input_window": 21,
+  "output_horizon": 7,
+  "best_epoch": 5
+}

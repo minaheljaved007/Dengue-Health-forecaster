@@ -1,0 +1,239 @@
+/* Dengue Admissions Forecaster — UI design system (PRD Sec. 5)
+   Palette P-03 "Obsidian Green / Sage / Gold" with a bright cyan data accent.
+   Swiss technical grid: 1px hairlines, 0-2px radius, no shadows,
+   tabular-mono numerals. Gold is reserved for primary action and active state. */
+
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap');
+
+:root {
+  --canvas: #0d1512;      /* obsidian green — 60% */
+  --panel:  #121f1a;
+  --sage:   #8fa888;      /* 30% — forecast line / secondary accents */
+  --sage-dim: #5d7259;
+  --gold:   #c9a227;      /* primary action / active-state indicator */
+  --accent: #35d5ce;      /* bright cyan for data hierarchy */
+  --ink:    #e8ece9;
+  --dim:    #8a978f;
+  --hairline: #27362f;
+  --ok:     #7fae7a;
+  --err:    #c9654f;
+
+  --font-ui: 'IBM Plex Sans', 'Manrope', 'DM Sans', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: var(--font-ui);
+  background: var(--canvas);
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.font-mono, table, pre, code { font-family: var(--font-mono); }
+
+.bg-canvas { background: var(--canvas); }
+.text-ink { color: var(--ink); }
+.text-dim { color: var(--dim); }
+.text-gold { color: var(--gold); }
+.text-err { color: var(--err); }
+.border-hairline { border-color: var(--hairline); }
+.border-gold { border-color: var(--gold); }
+
+/* No radius beyond the system's 0-2px ceiling, no shadows anywhere */
+select, input, button, .border, details, table, .badge { border-radius: 2px; box-shadow: none; }
+
+.field-label {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--dim);
+  margin-bottom: 0.25rem;
+}
+
+.field-input {
+  width: 100%;
+  background: var(--panel);
+  border: 1px solid var(--hairline);
+  color: var(--ink);
+  padding: 0.4rem 0.5rem;
+  font-size: 0.8rem;
+  font-family: var(--font-ui);
+}
+
+.field-input:focus {
+  outline: none;
+  border-color: var(--gold); /* the "active control" use of gold */
+}
+
+/* Gold is reserved solely for this button, the rise alert, and the active control */
+.btn-gold {
+  background: var(--gold);
+  color: var(--canvas);
+  border: 1px solid var(--gold);
+  padding: 0.55rem 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.btn-gold:hover { filter: brightness(1.08); }
+.btn-gold:disabled { opacity: 0.5; cursor: default; }
+
+/* Status shown as mono codes paired with a label, never colour alone */
+.badge {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--hairline);
+  color: var(--dim);
+}
+.badge-ok { color: var(--ok); border-color: var(--ok); }
+.badge-err { color: var(--err); border-color: var(--err); }
+.badge-env { color: var(--sage); border-color: var(--sage-dim); }
+
+/* Named-stage loading skeleton, never a lone spinner */
+.skeleton {
+  background: repeating-linear-gradient(
+    90deg, var(--panel) 0px, var(--panel) 40px, var(--hairline) 40px, var(--hairline) 80px
+  );
+  background-size: 200% 100%;
+  animation: skeleton-sweep 1.4s linear infinite;
+  border: 1px solid var(--hairline);
+}
+@keyframes skeleton-sweep {
+  from { background-position: 0% 0; }
+  to { background-position: -200% 0; }
+}
+
+table { border-collapse: collapse; width: 100%; }
+th, td { padding: 0.3rem 0.5rem; }
+tr.row-forecast td { color: var(--accent); }
+tr.row-observed td { color: var(--sage); }
+
+/* --- Risk map and chart data hierarchy --- */
+:root { --cyan: var(--accent); }
+
+.language-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.25rem 0.45rem;
+  border: 1px solid var(--hairline);
+  background: var(--panel);
+  color: var(--dim);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  cursor: pointer;
+}
+.language-toggle:focus-visible { outline: 1px solid var(--gold); outline-offset: 2px; }
+.lang-code-active { color: var(--gold); font-weight: 600; }
+.lang-divider { color: var(--dim); }
+
+.tab {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--dim);
+  border: 1px solid var(--hairline);
+  padding: 0.2rem 0.6rem;
+  background: transparent;
+}
+.tab-active { color: var(--ink); border-color: var(--gold); } /* gold = the active control */
+
+.sort-btn {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  color: var(--dim);
+  background: transparent;
+  border: none;
+  padding: 0.1rem 0.3rem;
+  cursor: pointer;
+}
+.sort-active { color: var(--ink); text-decoration: underline; text-underline-offset: 3px; }
+
+.chip { font-family: var(--font-mono); font-size: 0.7rem; color: var(--dim); }
+.chip-normal b { color: var(--sage); }
+.chip-watch b { color: var(--cyan); }
+.chip-critical b { color: var(--err); }
+.chip-no-data b { color: var(--dim); }
+
+.list-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-left: 2px solid transparent;
+  padding: 0.4rem 0.4rem;
+  cursor: pointer;
+  color: var(--ink);
+  font-size: 0.75rem;
+}
+.list-row:hover { background: var(--panel); }
+.list-row-active { border-left-color: var(--gold); background: var(--panel); }
+.dot-normal span:first-child { color: var(--sage); }
+.dot-watch span:first-child { color: var(--cyan); }
+.dot-critical span:first-child { color: var(--err); }
+.dot-nodata span:first-child { color: var(--dim); }
+
+.map-dot {
+  border-radius: 50%;
+  border: 1px solid var(--hairline);
+  cursor: pointer;
+  padding: 0;
+}
+.dot-normal.map-dot { background: var(--sage); }
+.dot-watch.map-dot { background: var(--cyan); }
+.dot-critical.map-dot { background: var(--err); }
+.dot-nodata.map-dot { background: var(--dim); opacity: 0.4; }
+.map-dot-active { outline: 2px solid var(--gold); outline-offset: 2px; }
+.data-note { color: var(--accent); border-left: 2px solid var(--accent); background: var(--panel); }
+.model-info-heading {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  margin-bottom: 0.45rem;
+}
+.model-info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 0.5rem;
+}
+.model-info-grid dt {
+  color: var(--dim);
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+}
+.model-info-grid dd {
+  color: var(--ink);
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  margin: 0.15rem 0 0;
+}
+.loss-curve-figure {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  margin: 0;
+}
+.loss-curve-image {
+  width: 100%;
+  max-height: 320px;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid var(--hairline);
+}
+
+.cell {
+  width: 1.8rem;
+  height: 1.8rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  border: 1px solid var(--hairline);
+}
+.cell-up { color: var(--accent); border-color: var(--accent); }
+.cell-down { color: var(--sage); }
+.cell-unavailable { color: var(--dim); border-color: var(--hairline); }

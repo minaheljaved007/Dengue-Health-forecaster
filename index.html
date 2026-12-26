@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title data-en="Dengue Admissions Forecaster" data-bn="ডেঙ্গু ভর্তি পূর্বাভাস">Dengue Admissions Forecaster</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body class="min-h-screen bg-canvas text-ink">
+
+  <header class="border-b border-hairline px-5 py-3 flex items-center justify-between gap-4">
+    <div>
+      <h1 class="text-sm font-semibold tracking-tight"><span data-en="Dengue Admissions Forecaster" data-bn="ডেঙ্গু ভর্তি পূর্বাভাস">Dengue Admissions Forecaster</span></h1>
+      <p class="text-xs text-dim" data-en="{{ input_window }}d history → {{ output_horizon }}d forecast, by district" data-bn="{{ input_window }} দিনের ইতিহাস → {{ output_horizon }} দিনের পূর্বাভাস, জেলা অনুযায়ী">{{ input_window }}d history → {{ output_horizon }}d forecast, by district</p>
+    </div>
+    <div class="flex items-center gap-3">
+      <button id="language-toggle" class="language-toggle" type="button" aria-label="Switch language to Bangla" aria-pressed="false">
+        <span data-lang-code="en" class="lang-code-active">EN</span><span class="lang-divider" aria-hidden="true">/</span><span data-lang-code="bn">বাং</span>
+      </button>
+      <div class="flex items-center gap-2 text-xs font-mono">
+        <span class="badge {{ 'badge-ok' if load_status.state == 'OK' else 'badge-err' }}">{{ load_status.state }}</span>
+        <span class="badge badge-env">{{ env_badge }}</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="border-b border-hairline px-5 py-2 flex flex-wrap items-center gap-4 text-xs font-mono">
+    <div>
+      <div id="updated-time" class="text-sm">--:--</div>
+      <div class="text-dim" data-en="updated" data-bn="হালনাগাদ">updated</div>
+    </div>
+    <div class="flex items-center gap-1 ml-2" id="filter-tabs">
+      <button data-filter="all" class="tab tab-active" data-en="All" data-bn="সব">All</button>
+      <button data-filter="critical" class="tab" data-en="Critical" data-bn="সংকটপূর্ণ">Critical</button>
+    </div>
+    <div class="flex items-center gap-3 ml-auto">
+      <span class="chip chip-normal"><b id="count-normal">0</b> <span data-en="normal" data-bn="স্বাভাবিক">normal</span></span>
+      <span class="chip chip-watch"><b id="count-watch">0</b> <span data-en="watch" data-bn="সতর্ক">watch</span></span>
+      <span class="chip chip-critical"><b id="count-critical">0</b> <span data-en="critical" data-bn="সংকটপূর্ণ">critical</span></span>
+      <span class="chip chip-no-data"><b id="count-no-data">0</b> <span data-en="no data" data-bn="তথ্য নেই">no data</span></span>
+    </div>
+  </div>
+
+  <main class="grid grid-cols-1 lg:grid-cols-[280px_1fr_320px] gap-0">
+
+    <aside class="border-r border-hairline p-3 flex flex-col gap-3">
+      <input id="search" type="text" placeholder="Search district" data-en-placeholder="Search district" data-bn-placeholder="জেলা খুঁজুন" class="field-input">
+      <div class="flex gap-2 text-xs font-mono text-dim">
+        <button data-sort="name" class="sort-btn sort-active" data-en="by name" data-bn="নাম অনুযায়ী">by name</button>
+        <button data-sort="risk" class="sort-btn" data-en="by risk" data-bn="ঝুঁকি অনুযায়ী">by risk</button>
+      </div>
+      <div id="district-list" class="flex flex-col divide-y divide-hairline overflow-y-auto" style="max-height: 70vh;"></div>
+    </aside>
+
+    <section class="p-4 flex flex-col gap-3">
+      <div class="border border-hairline p-3 flex-1">
+        <div class="flex items-center justify-between mb-2 gap-3">
+          <h2 class="text-xs font-mono text-dim" data-en="District risk map" data-bn="জেলার ঝুঁকি মানচিত্র">District risk map</h2>
+          <span class="text-xs font-mono text-dim" data-en="Size = forecast volume · color = risk tier" data-bn="আকার = পূর্বাভাসের পরিমাণ · রং = ঝুঁকির স্তর">Size = forecast volume · color = risk tier</span>
+        </div>
+        <div id="map-loading" class="skeleton h-80"></div>
+        <div id="map-grid" class="hidden flex flex-wrap items-center justify-center gap-4 p-6" style="min-height: 320px;"></div>
+        <p id="no-data-note" class="data-note hidden text-xs py-2 px-3" data-en="Forecasts are unavailable where required input data is missing." data-bn="প্রয়োজনীয় ইনপুট তথ্য অনুপস্থিত থাকায় পূর্বাভাস পাওয়া যাচ্ছে না।">Forecasts are unavailable where required input data is missing.</p>
+        <p id="overview-error" class="hidden text-xs text-dim py-4" data-en="Overview data is unavailable." data-bn="সারসংক্ষেপের তথ্য পাওয়া যাচ্ছে না।">Overview data is unavailable.</p>
+      </div>
+
+      <div class="border border-hairline px-3 py-2 flex flex-wrap gap-x-6 gap-y-1 text-xs font-mono text-dim">
+        <span><span data-en="model" data-bn="মডেল">model</span> <span id="tel-version" class="text-ink">-</span></span>
+        <span><span data-en="env" data-bn="পরিবেশ">env</span> <span id="tel-env" class="text-ink">-</span></span>
+        <span><span data-en="inference" data-bn="অনুমান">inference</span> <span id="tel-ms" class="text-ink">-</span> <span data-en="ms" data-bn="মিলিসেকেন্ড">ms</span></span>
+        <span><span data-en="window / horizon" data-bn="ইনপুট / পূর্বাভাস সময়">window / horizon</span> <span id="tel-wh" class="text-ink">-</span></span>
+        <span><span data-en="status" data-bn="অবস্থা">status</span> <span id="tel-status" class="text-ink">-</span></span>
+      </div>
+
+      <details class="border border-hairline">
+        <summary class="cursor-pointer px-3 py-1.5 text-xs font-mono text-dim select-none"><span data-en="Log console" data-bn="লগ কনসোল">Log console</span></summary>
+        <pre id="log-console" class="px-3 py-2 text-xs font-mono text-dim border-t border-hairline h-28 overflow-y-auto"></pre>
+      </details>
+
+      <details id="model-info-panel" class="border border-hairline">
+        <summary class="cursor-pointer px-3 py-1.5 text-xs font-mono text-dim select-none"><span data-en="About the model" data-bn="মডেল পরিচিতি">About the model</span></summary>
+        <div class="model-info-content border-t border-hairline p-3 flex flex-col gap-3">
+          <p id="model-info-status" class="data-note hidden text-xs py-2 px-3"></p>
+
+          <section>
+            <h3 class="model-info-heading" data-en="Architecture and forecast window" data-bn="মডেল কাঠামো ও পূর্বাভাসের সময়">Architecture and forecast window</h3>
+            <dl class="model-info-grid">
+              <div><dt data-en="Cell type" data-bn="সেল টাইপ">Cell type</dt><dd id="model-cell-type">—</dd></div>
+              <div><dt data-en="Hidden size" data-bn="হিডেন সাইজ">Hidden size</dt><dd id="model-hidden-size">—</dd></div>
+              <div><dt data-en="Layers" data-bn="লেয়ার">Layers</dt><dd id="model-layers">—</dd></div>
+              <div><dt data-en="Dropout" data-bn="ড্রপআউট">Dropout</dt><dd id="model-dropout">—</dd></div>
+              <div><dt data-en="Input window" data-bn="ইনপুট সময়সীমা">Input window</dt><dd><span id="model-input-window">—</span> <span data-en="days" data-bn="দিন">days</span></dd></div>
+              <div><dt data-en="Output horizon" data-bn="পূর্বাভাস সময়সীমা">Output horizon</dt><dd><span id="model-output-horizon">—</span> <span data-en="days" data-bn="দিন">days</span></dd></div>
+              <div id="model-best-epoch-row" class="hidden"><dt data-en="Best epoch index" data-bn="সেরা ইপক সূচক">Best epoch index</dt><dd id="model-best-epoch"></dd></div>
+            </dl>
+          </section>
+
+          <section id="model-metrics" class="hidden">
+            <h3 class="model-info-heading" data-en="Held-out test metrics vs. repeat-last-day baseline" data-bn="পরীক্ষা-সেটের ফল বনাম আগের দিনের পুনরাবৃত্তি">Held-out test metrics vs. repeat-last-day baseline</h3>
+            <dl class="model-info-grid">
+              <div><dt data-en="Test MAE" data-bn="পরীক্ষা MAE">Test MAE</dt><dd id="model-test-mae"></dd></div>
+              <div><dt data-en="Test RMSE" data-bn="পরীক্ষা RMSE">Test RMSE</dt><dd id="model-test-rmse"></dd></div>
+              <div><dt data-en="Baseline MAE" data-bn="বেসলাইন MAE">Baseline MAE</dt><dd id="model-baseline-mae"></dd></div>
+              <div><dt data-en="Baseline RMSE" data-bn="বেসলাইন RMSE">Baseline RMSE</dt><dd id="model-baseline-rmse"></dd></div>
+            </dl>
+          </section>
+
+          <figure class="loss-curve-figure">
+            <img id="loss-curve-image" src="{{ url_for('api_loss_curve') }}" alt="Training and validation loss curve" class="loss-curve-image">
+            <p id="loss-curve-fallback" class="hidden text-xs text-dim" data-en="The training loss curve image is unavailable." data-bn="প্রশিক্ষণের লস কার্ভের ছবিটি পাওয়া যাচ্ছে না।">The training loss curve image is unavailable.</p>
+            <figcaption id="loss-curve-caption" class="text-xs text-dim" data-en="Training vs. validation loss — dashed line marks the early-stopping checkpoint actually deployed." data-bn="প্রশিক্ষণ বনাম যাচাইকরণ লস — ড্যাশ করা রেখাটি ব্যবহৃত মডেলের আর্লি-স্টপিং চেকপয়েন্ট চিহ্নিত করে।">Training vs. validation loss — dashed line marks the early-stopping checkpoint actually deployed.</figcaption>
+          </figure>
+
+          <section>
+            <h3 class="model-info-heading" data-en="Dataset" data-bn="ডেটাসেট">Dataset</h3>
+            <p class="text-xs text-dim" data-en="Daily District-Level Dengue Hospitalisations, Deaths and ERA5 Weather in Bangladesh, 2022–2026 — Saha &amp; Sahajee Prachi, Mendeley Data, DOI 10.17632/xmkrm5mpjt.1, CC BY 4.0. District-level daily admissions with ERA5 weather via Open-Meteo." data-bn="বাংলাদেশের জেলা-ভিত্তিক ডেঙ্গু হাসপাতালে ভর্তি, মৃত্যু ও ERA5 আবহাওয়ার দৈনিক তথ্য, ২০২২–২০২৬ — Saha ও Sahajee Prachi, Mendeley Data, DOI 10.17632/xmkrm5mpjt.1, CC BY 4.0। Open-Meteo-এর মাধ্যমে ERA5 আবহাওয়ার সঙ্গে জেলা-ভিত্তিক দৈনিক ভর্তি।">Daily District-Level Dengue Hospitalisations, Deaths and ERA5 Weather in Bangladesh, 2022–2026 — Saha &amp; Sahajee Prachi, Mendeley Data, DOI 10.17632/xmkrm5mpjt.1, CC BY 4.0. District-level daily admissions with ERA5 weather via Open-Meteo.</p>
+            <p class="data-note mt-2 text-xs py-2 px-3" data-en="This is a static snapshot: forecasts use the dataset’s most recent clean date, not real-time data." data-bn="এটি একটি স্থির ডেটাসেট স্ন্যাপশট: পূর্বাভাস ডেটাসেটের সর্বশেষ সম্পূর্ণ তারিখের ওপর ভিত্তি করে, রিয়েল-টাইম নয়।">This is a static snapshot: forecasts use the dataset’s most recent clean date, not real-time data.</p>
+          </section>
+        </div>
+      </details>
+    </section>
+
+    <aside id="detail-panel" class="border-l border-hairline p-4 flex flex-col gap-3 hidden">
+      <div class="flex items-center justify-between">
+        <div>
+          <div class="text-xs text-dim font-mono"># <span id="detail-id">-</span></div>
+          <h3 id="detail-name" class="text-sm font-semibold">-</h3>
+        </div>
+        <button id="detail-close" class="text-dim hover:text-ink text-lg leading-none" aria-label="Close details" data-en-aria-label="Close details" data-bn-aria-label="বিস্তারিত বন্ধ করুন">&times;</button>
+      </div>
+
+      <div id="rise-alert" class="hidden border border-err px-3 py-2 text-xs font-mono">
+        <span class="text-err">RISE</span> <span data-en="Forecast is trending above the trailing week" data-bn="পূর্বাভাস গত সপ্তাহের তুলনায় ঊর্ধ্বমুখী">Forecast is trending above the trailing week</span>
+      </div>
+
+      <div class="text-xs font-mono">
+        <span class="text-dim" data-en="forecast / trailing average" data-bn="পূর্বাভাস / গত সপ্তাহের গড়">forecast / trailing average</span>
+        <span id="detail-ratio" class="text-lg">-</span>
+      </div>
+
+      <canvas id="forecast-chart" height="140"></canvas>
+
+      <div>
+        <div class="text-xs font-mono text-dim mb-1" data-en="Forecast days" data-bn="পূর্বাভাসের দিন">Forecast days</div>
+        <div id="forecast-cells" class="flex flex-wrap gap-1"></div>
+      </div>
+
+      <div>
+        <div class="text-xs font-mono text-dim mb-1" data-en="Data table" data-bn="তথ্য সারণি">Data table</div>
+        <table class="w-full text-xs font-mono">
+          <tbody id="data-table-body"></tbody>
+        </table>
+      </div>
+
+      <div>
+        <div class="flex items-center justify-between mb-1">
+          <span class="text-xs font-mono text-dim" data-en="Notes" data-bn="মন্তব্য">Notes</span>
+          <button id="notes-save" class="btn-gold text-xs font-mono px-2 py-0.5" data-en="Save" data-bn="সংরক্ষণ">Save</button>
+        </div>
+        <textarea id="notes" class="field-input text-xs" rows="3" placeholder="Session notes only; stored in this browser" data-en-placeholder="Session notes only; stored in this browser" data-bn-placeholder="শুধু এই সেশনের নোট; এই ব্রাউজারেই সংরক্ষিত" ></textarea>
+      </div>
+    </aside>
+
+  </main>
+
+  <footer class="border-t border-hairline px-5 py-3 text-xs font-mono text-dim flex flex-wrap gap-x-6 gap-y-1">
+    <span>model v{{ app_version }}</span>
+    <span class="badge badge-env">{{ env_badge }}</span>
+    <span data-en="Hospital admissions only; not total infections or clinical decision support" data-bn="শুধু হাসপাতালে ভর্তি; মোট সংক্রমণের হিসাব বা চিকিৎসা-পরামর্শ নয়">Hospital admissions only; not total infections or clinical decision support</span>
+    <span data-en="Data: Hossen &amp; Hossain (2026), Zenodo doi:10.5281/zenodo.24107126, CC BY 4.0" data-bn="তথ্যসূত্র: Hossen &amp; Hossain (2026), Zenodo doi:10.5281/zenodo.24107126, CC BY 4.0">Data: Hossen &amp; Hossain (2026), Zenodo doi:10.5281/zenodo.24107126, CC BY 4.0</span>
+  </footer>
+
+  <script>
+    window.__DISTRICTS__ = {{ districts | tojson }};
+  </script>
+  <script src="{{ url_for('static', filename='js/chart.js') }}"></script>
+</body>
+</html>
