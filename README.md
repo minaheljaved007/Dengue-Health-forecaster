@@ -70,7 +70,7 @@ The goal is to support proactive public health planning by showing district-leve
 - 🔁 **Reload straight from MLflow** (`load_from_mlflow.py`) for reproducible demos and viva.
 - 🖥️ **Interactive dashboard** with district forecasts and risk indicators.
 - ⚡ **CPU-only inference**, no GPU needed to run the app.
-- 🚀 **Deployment configs** for Render, PythonAnywhere and Databricks Apps.
+- 🚀 **Deployment configs** Databricks Apps.
 
 ---
 
