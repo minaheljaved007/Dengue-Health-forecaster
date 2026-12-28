@@ -4,3 +4,6 @@ flask
 gunicorn
 numpy
 pandas
+optuna
+mlflow
+pandas
