@@ -99,7 +99,7 @@ The goal is to support proactive public health planning by showing district-leve
 | Application Server | Gunicorn |
 | Model Serialization | PyTorch checkpoint (`.pt`) |
 | Evaluation Metrics | MAE, RMSE |
-| Deployment Targets | Render, PythonAnywhere, Databricks Apps |
+| Deployment Targets | Databricks Apps |
 | Version Control | Git and GitHub |
 
 ---
@@ -338,7 +338,7 @@ mlflow ui
 # 6. Final training -> models/ + MLflow run
 python train_final.py
 
-# 7. (Viva) reload the model straight from MLflow and predict
+# 7. reload the model straight from MLflow and predict
 python load_from_mlflow.py --district Dhaka
 ```
 
@@ -391,42 +391,8 @@ These are application-defined indicators, **not** independently validated clinic
 
 ## ☁️ Deployment
 
-Deployment is optional. You do not need it to run or grade the project locally. Only inference artifacts are needed in production, never the training data or MLflow.
 
-### Option A: Render
-
-`render.yaml` configures a native Python service:
-
-- Build: `pip install -r requirements.txt`
-- Start: `gunicorn --bind 0.0.0.0:$PORT --workers 2 --timeout 60 wsgi:app`
-
-Connect the GitHub repo to Render and deploy.
-
-### Option B: PythonAnywhere (manual WSGI)
-
-Use the Python version that matches your account's system image (Python 3.13 for the `innit` image). Do not copy your local virtualenv.
-
-1. Upload or clone the project. Keep these runtime assets: `data/processed/daily.csv`, `models/model.pt`, `models/feature_cols.json`, `models/scaler_mean.npy`, `models/scaler_std.npy`. (`models/loss_curve.png` and `models/metrics.json` power the About panel only.)
-2. In a Bash console, create a virtualenv and install inference-only dependencies:
-   ```bash
-   mkvirtualenv --python=/usr/bin/python3.13 dengue-forecaster
-   workon dengue-forecaster
-   pip install -r requirements-pythonanywhere.txt
-   ```
-3. Create a **Manual configuration** web app (Python 3.13) and set the Virtualenv to `/home/<username>/.virtualenvs/dengue-forecaster`.
-4. Edit the WSGI configuration file:
-   ```python
-   import sys
-   project_home = "/home/<username>/dengue-forecaster"
-   if project_home not in sys.path:
-       sys.path.insert(0, project_home)
-   from wsgi import application
-   ```
-5. Reload the web app. Flask serves its own `static/` files, and you must **not** call `app.run()` in the WSGI file.
-
-`requirements-pythonanywhere.txt` uses **CPU-only PyTorch**. Verify that your account can reach the PyTorch CPU wheel index and has enough disk and memory before deploying.
-
-### Option C: Databricks Apps *(in progress)*
+### Databricks Apps 
 
 `app.yaml` starts the Flask app through Gunicorn on the port Databricks provides:
 
@@ -443,8 +409,6 @@ command:
 ```
 
 Requirements: a synced GitHub repo, correct app config, a valid start command, compatible dependencies, and accessible model artifacts and processed data.
-
-> **Status:** the first deployment hit a configuration issue that is being investigated (repo sync, startup command, dependencies, entry point). A successful live deployment has not yet been confirmed.
 
 ---
 
@@ -495,7 +459,6 @@ Training and inference are fully separate. The deployed app never retrains.
 | `FileNotFoundError` for model or scaler files | Run `train_final.py`, or make sure everything in `models/` is committed and present |
 | Column name errors in `prepare.py` | Re-run `inspect_data.py` and update the column constants in `common.py` |
 | Port 5000 already in use | Stop `mlflow ui`, or run it with `--port 5001` |
-| PyTorch install fails on PythonAnywhere | Use `requirements-pythonanywhere.txt` (CPU-only) and check disk quota |
 | Databricks app does not start | Check `app.yaml` command, entry point `app:app`, dependencies and artifact paths |
 | `mlruns/` missing after clone | Expected. It is git-ignored. Re-run tuning / training to recreate it |
 
